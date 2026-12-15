@@ -530,7 +530,7 @@ body {
 }
 .kpi5-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 18px;
 }
 .kpi5-card {
@@ -2507,10 +2507,6 @@ body {
 
     <div class="kpi5-grid">
       <div class="kpi5-card">
-        <div class="n num-display">72</div>
-        <div class="l">проекта прошли через направление</div>
-      </div>
-      <div class="kpi5-card">
         <div class="n num-display">40</div>
         <div class="l">проектов ведём прямо сейчас</div>
       </div>
@@ -2607,7 +2603,7 @@ body {
       <div class="bento-card black">
         <span class="pill pill-mint">кейс · Альянс Менеджмент</span>
         <div class="stat num-display">128 МЛН ₽</div>
-        <p style="margin:0; font-size:17px; color:#DCE3E3;">помогли продать квартир для Альянс Менеджмент</p>
+        <p style="margin:0; font-size:17px; color:#DCE3E3;">сумма, на которую мы помогли продать квартиры в Альянсе</p>
       </div>
       <div class="bento-card">
         <h4><span class="idx">(01)</span> География</h4>
@@ -2879,14 +2875,6 @@ body {
           </div>
         </div>
         <div class="promo-card">
-          <img class="avatar" src="data:image/jpeg;base64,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" alt="Андрей Гузовский">
-          <div>
-            <div class="promo-name">Андрей Гузовский</div>
-            <div class="promo-was">было: Директолог</div>
-            <div class="promo-role-wrap"><span class="promo-hint">✨ Наведите, чтобы открыть</span><span class="promo-now">Ведущий директолог</span></div>
-          </div>
-        </div>
-        <div class="promo-card">
           <img class="avatar" src="data:image/jpeg;base64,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" alt="Николай Николаев">
           <div>
             <div class="promo-name">Николай Николаев</div>
@@ -2964,8 +2952,6 @@ body {
             <div class="award-num-row"><span class="award-num num-display">02</span><span style="font-size:28px;">🏆</span></div>
             <h3 class="award-title">Прорыв года</h3>
             <div class="award-names">Николай Николаев</div>
-            <div class="award-desc">В сентябре на самостоятельном ведении закрыл 14 из 16 ЖК в 100% KPI.</div>
-            <div class="award-quote">«14 из 16. Остальные 2 просто решили добавить интриги.»</div>
             <button class="clap-btn" data-award="aw2" type="button">👏 Поздравить <span class="clap-cnt">0</span></button>
           </div>
           <div class="polaroid">
@@ -3593,8 +3579,8 @@ body {
         <div class="ab-card teal"><div class="k">ДЕВЕЛОПЕРЫ</div><div class="v">32–35</div></div>
       </div>
       <div class="ab-row">
-        <div class="ab-card"><div class="k">РЕКЛАМНЫЙ БЮДЖЕТ ПОД УПРАВЛЕНИЕМ</div><div class="v">~15,4 млн ₽/мес.</div><div style="font-size:12px; color:var(--muted);">октябрь 2026</div></div>
-        <div class="ab-bridge"><span class="ab-mult">×3,9</span></div>
+        <div class="ab-card"><div class="k">РЕКЛАМНЫЙ БЮДЖЕТ ПОД УПРАВЛЕНИЕМ</div><div class="v">16,6 млн ₽/мес.</div><div style="font-size:12px; color:var(--muted);">ноябрь 2026</div></div>
+        <div class="ab-bridge"><span class="ab-mult">×3,6</span></div>
         <div class="ab-card black"><div class="k">РЕКЛАМНЫЙ БЮДЖЕТ ПОД УПРАВЛЕНИЕМ</div><div class="v">60 млн ₽/мес.</div></div>
       </div>
       <div class="ab-row">
@@ -3643,8 +3629,8 @@ body {
 
       <div class="road-bars">
         <div class="road-col">
-          <div class="road-val">~15,4 млн ₽</div>
-          <div class="road-bar" style="height:26%;"><div class="road-bar-body" style="background:#555959;"></div></div>
+          <div class="road-val">16,6 млн ₽</div>
+          <div class="road-bar" style="height:28%;"><div class="road-bar-body" style="background:#555959;"></div></div>
         </div>
         <div class="road-col">
           <div class="road-val">28–32 млн ₽</div>
@@ -3675,7 +3661,7 @@ body {
         </div>
       </div>
       <div class="road-labels">
-        <div><strong>Октябрь 2026</strong><span>ФАКТ</span></div>
+        <div><strong>Ноябрь 2026</strong><span>ФАКТ</span></div>
         <div><strong>31.03.2027</strong><span>ПЛАН</span></div>
         <div><strong>30.06.2027</strong><span>ПЛАН</span></div>
         <div><strong>30.09.2027</strong><span>ПЛАН</span></div>
