@@ -2450,6 +2450,7 @@ body {
     </nav>
     <button class="notes-trigger" id="openDrawerBtn" type="button">
       ✍️ Заметки <span class="notes-badge" id="notesCount">0</span>
+      <span id="cloudStatus" style="font-size:11px; color:#B0E4E4; font-weight:600; margin-left:2px;">☁️</span>
     </button>
   </div>
   <div class="progress-bar" id="readProgress"></div>
@@ -4245,7 +4246,27 @@ function updateCalc() {
 calcDevs.addEventListener('input', updateCalc);
 calcAvg.addEventListener('input', updateCalc);
 
-// ==================== NOTES SYSTEM (PERSISTED IN LOCALSTORAGE) ====================
+// ==================== NOTES SYSTEM (FIREBASE REALTIME DB + LOCALSTORAGE CACHE) ====================
+const FIREBASE_DB_URL = 'https://soda-itogi-2026-default-rtdb.europe-west1.firebasedatabase.app';
+const cloudStatusEl = document.getElementById('cloudStatus');
+const saveTimers = {};
+let lastCloudPushAt = 0;
+
+function setCloudStatus(state, title) {
+  if (!cloudStatusEl) return;
+  if (state === 'saving') {
+    cloudStatusEl.textContent = '⏳';
+    cloudStatusEl.style.color = '#FFD580';
+  } else if (state === 'ok') {
+    cloudStatusEl.textContent = '☁️';
+    cloudStatusEl.style.color = '#B0E4E4';
+  } else {
+    cloudStatusEl.textContent = '💾';
+    cloudStatusEl.style.color = '#D0D6D6';
+  }
+  if (title) cloudStatusEl.title = title;
+}
+
 function loadNotesStore() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
   catch { return {}; }
@@ -4255,9 +4276,85 @@ function saveNotesStore(store) {
   updateNotesBadge();
 }
 
+function ensureNoteTextarea(id, noteObj) {
+  let ta = document.querySelector(`textarea[data-note-id="${id}"]`);
+  if (!ta && noteObj && noteObj.gridId) {
+    const grid = document.getElementById(noteObj.gridId);
+    if (grid) {
+      const div = document.createElement('div');
+      div.className = 'sticky-box';
+      div.innerHTML = `<textarea data-note-id="${id}" data-note-label="${(noteObj.label || '').replace(/"/g, '&quot;')}" data-grid-id="${noteObj.gridId}" placeholder="вывод команды..."></textarea><div class="sticky-status"></div>`;
+      grid.appendChild(div);
+      ta = div.querySelector('textarea');
+      bindNoteTextarea(ta);
+    }
+  }
+  return ta;
+}
+
+async function pushNoteToFirebase(id, noteObj, statusEl) {
+  setCloudStatus('saving', 'Сохранение в Firebase...');
+  lastCloudPushAt = Date.now();
+  try {
+    const url = `${FIREBASE_DB_URL}/notes/${encodeURIComponent(id)}.json`;
+    const res = noteObj
+      ? await fetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(noteObj)
+        })
+      : await fetch(url, { method: 'DELETE' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    setCloudStatus('ok', 'Все заметки синхронизированы с Firebase');
+    if (statusEl) statusEl.textContent = noteObj ? 'сохранено в облаке ✓' : '';
+  } catch (err) {
+    setCloudStatus('offline', 'Нет связи с Firebase — сохранено локально');
+    if (statusEl) statusEl.textContent = noteObj ? 'сохранено локально' : '';
+  }
+}
+
+async function syncNotesFromFirebase(isInitial = false) {
+  if (!isInitial && Date.now() - lastCloudPushAt < 1800) return;
+  try {
+    const res = await fetch(`${FIREBASE_DB_URL}/notes.json`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const remote = (await res.json()) || {};
+    const local = loadNotesStore();
+    const merged = { ...local };
+
+    // Apply remote notes to local & DOM (without overwriting currently focused textarea)
+    const activeId = document.activeElement?.dataset?.noteId;
+    Object.entries(remote).forEach(([id, obj]) => {
+      if (!obj || typeof obj.text !== 'string') return;
+      merged[id] = obj;
+      const ta = ensureNoteTextarea(id, obj);
+      if (ta && id !== activeId && ta.value !== obj.text) {
+        ta.value = obj.text;
+        const box = ta.closest('.sticky-box');
+        if (box) box.classList.toggle('filled', !!obj.text.trim());
+      }
+    });
+
+    // On initial load, if local had offline notes not yet in Firebase, push them up
+    if (isInitial) {
+      for (const [id, obj] of Object.entries(local)) {
+        if (obj && obj.text && obj.text.trim() && !remote[id]) {
+          pushNoteToFirebase(id, obj, null);
+        }
+      }
+    }
+
+    saveNotesStore(merged);
+    setCloudStatus('ok', 'Подключено к Firebase (синхронизация в реальном времени)');
+  } catch (err) {
+    setCloudStatus('offline', 'Офлайн-режим (заметки сохраняются локально)');
+  }
+}
+
 function bindNoteTextarea(ta) {
   const id = ta.dataset.noteId;
   const label = ta.dataset.noteLabel || id;
+  const gridId = ta.dataset.gridId || ta.closest('.sticky-grid')?.id || '';
   const store = loadNotesStore();
   if (store[id] && store[id].text) {
     ta.value = store[id].text;
@@ -4267,8 +4364,9 @@ function bindNoteTextarea(ta) {
   ta.addEventListener('input', () => {
     const s = loadNotesStore();
     const val = ta.value.trim();
-    if (val) {
-      s[id] = { label, text: ta.value };
+    const noteObj = val ? { label, text: ta.value, gridId, updatedAt: Date.now() } : null;
+    if (noteObj) {
+      s[id] = noteObj;
     } else {
       delete s[id];
     }
@@ -4276,13 +4374,25 @@ function bindNoteTextarea(ta) {
     const box = ta.closest('.sticky-box');
     if (box) box.classList.toggle('filled', !!val);
     const status = (box || ta.closest('.reflect-box'))?.querySelector('.sticky-status');
-    if (status) {
-      status.textContent = val ? 'сохранено ✓' : '';
-    }
+    if (status) status.textContent = val ? 'сохранение...' : '';
+
+    clearTimeout(saveTimers[id]);
+    saveTimers[id] = setTimeout(() => pushNoteToFirebase(id, noteObj, status), 350);
   });
 }
 
 document.querySelectorAll('textarea[data-note-id]').forEach(bindNoteTextarea);
+
+// Restore any extra sticky cards cached locally before cloud sync returns
+Object.entries(loadNotesStore()).forEach(([id, obj]) => {
+  if (obj && obj.gridId) ensureNoteTextarea(id, obj);
+});
+
+// Initial Firebase load + live sync every 4 seconds
+syncNotesFromFirebase(true);
+setInterval(() => {
+  if (!document.hidden) syncNotesFromFirebase(false);
+}, 4000);
 
 function addSticky(gridId, prefix, label) {
   const grid = document.getElementById(gridId);
@@ -4290,7 +4400,7 @@ function addSticky(gridId, prefix, label) {
   const div = document.createElement('div');
   div.className = 'sticky-box';
   const noteId = `${prefix}_extra_${idx}_${Date.now()}`;
-  div.innerHTML = `<textarea data-note-id="${noteId}" data-note-label="${label}" placeholder="вывод команды..."></textarea><div class="sticky-status"></div>`;
+  div.innerHTML = `<textarea data-note-id="${noteId}" data-note-label="${label}" data-grid-id="${gridId}" placeholder="вывод команды..."></textarea><div class="sticky-status"></div>`;
   grid.appendChild(div);
   const ta = div.querySelector('textarea');
   bindNoteTextarea(ta);
